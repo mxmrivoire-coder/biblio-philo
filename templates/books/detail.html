@@ -15,30 +15,75 @@
 </div>
 {% endif %}
 
-<!-- ── En-tête ────────────────────────────────────────────────────── -->
-<div class="flex items-start justify-between gap-4 mb-7">
-  <div>
+<!-- ══ EN-TÊTE ══════════════════════════════════════════════════════ -->
+<div class="flex flex-col sm:flex-row items-start gap-5 mb-7">
+
+  {% if book.cover_url %}
+  <img src="{{ book.cover_url }}" alt="Couverture de {{ book.title }}"
+       class="w-24 h-36 object-cover rounded-lg border border-cream-dark shadow-sm shrink-0 hidden sm:block"
+       onerror="this.style.display='none'">
+  {% endif %}
+
+  <div class="flex-1 min-w-0">
     <a href="/books" class="text-xs text-ink-muted hover:text-bordeaux inline-flex items-center gap-1 mb-3">
       ← Bibliothèque
     </a>
     <h1 class="font-serif text-3xl text-ink font-semibold leading-tight">{{ book.title }}</h1>
-    <p class="text-ink-muted mt-1">{{ book.author }}</p>
+
+    <p class="text-ink-muted mt-1.5 text-sm">
+      {{ book.author }}
+      {% if book.publisher %} · <span class="italic">{{ book.publisher }}</span>{% endif %}
+      {% if book.year %} · {{ book.year }}{% endif %}
+    </p>
+
+    {% if book.rating %}
+    <p class="mt-1.5" style="font-size:18px;color:#c8a45a;letter-spacing:2px;">{{ book.rating_stars }}</p>
+    {% endif %}
+
+    <!-- Badges type + statut -->
     <div class="flex flex-wrap gap-2 mt-3">
       <span class="inline-block px-3 py-0.5 rounded-full text-xs font-medium
-        {% if book.type == 'roman' %}badge-roman
-        {% elif book.type == 'essai_philo' %}badge-philo
-        {% elif book.type == 'essai_politique' %}badge-politique
-        {% else %}badge-socio{% endif %}">
+        badge-{{ book.type.replace('essai_','') if 'essai_' in book.type else book.type }}">
         {{ book.type_label }}
       </span>
-      <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-medium
-        {% if book.status == 'terminé' %}badge-termine{% else %}badge-encours{% endif %}">
-        <span class="w-1.5 h-1.5 rounded-full {% if book.status == 'terminé' %}bg-sage{% else %}bg-amber-500{% endif %}"></span>
-        {{ book.status_label }}
+      {% if book.status == 'terminé' %}
+      <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;
+                   color:#2e5228;background:#eaf3e8;border:1px solid #bdd9b8;
+                   padding:3px 10px;border-radius:12px;">
+        <span style="width:5px;height:5px;border-radius:50%;background:#3d5e36;"></span> Terminé
       </span>
+      {% else %}
+      <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;
+                   color:#7a5200;background:#fdf5e4;border:1px solid #e8d59a;
+                   padding:3px 10px;border-radius:12px;">
+        <span style="width:5px;height:5px;border-radius:50%;background:#d97706;"></span> En cours
+      </span>
+      {% endif %}
     </div>
+
+    <!-- Tags -->
+    {% if book.tags_list %}
+    <div class="flex flex-wrap gap-1.5 mt-3">
+      {% for tag in book.tags_list %}
+      <span style="font-size:10.5px;color:#7a6a55;background:#f5f0e8;
+                   border:1px solid #e4d9c4;padding:2px 8px;border-radius:4px;">
+        {{ tag }}
+      </span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Dates de lecture -->
+    {% if book.date_started or book.date_finished %}
+    <p class="text-xs text-ink-muted/60 mt-2.5 italic">
+      {% if book.date_started %}Commencé le {{ book.date_started }}{% endif %}
+      {% if book.date_started and book.date_finished %} · {% endif %}
+      {% if book.date_finished %}Terminé le {{ book.date_finished }}{% endif %}
+    </p>
+    {% endif %}
   </div>
 
+  <!-- Actions -->
   <div class="flex gap-2 shrink-0">
     <a href="/books/{{ book.id }}/edit"
        class="text-xs font-medium text-ink-muted hover:text-ink border border-cream-dark hover:border-ink-muted px-3 py-1.5 rounded-lg">
@@ -54,10 +99,9 @@
   </div>
 </div>
 
-<!-- ── Séparateur décoratif ───────────────────────────────────────── -->
 <div class="border-t border-cream-dark mb-7"></div>
 
-<!-- ── Grille principale ──────────────────────────────────────────── -->
+<!-- ══ GRILLE PRINCIPALE ════════════════════════════════════════════ -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
   <!-- Colonne gauche : Notes + génération IA -->
@@ -66,7 +110,9 @@
 
     <form action="/books/{{ book.id }}/notes" method="post" class="space-y-3">
       <textarea name="notes" rows="11"
-        class="w-full border border-cream-dark bg-ivory rounded-lg px-4 py-3 text-sm text-ink font-mono focus:outline-none focus:ring-2 focus:ring-bordeaux/30 focus:border-bordeaux resize-y leading-relaxed placeholder-ink-muted/40"
+        class="w-full border border-cream-dark bg-ivory rounded-lg px-4 py-3 text-sm text-ink font-mono
+               focus:outline-none focus:ring-2 focus:ring-bordeaux/30 focus:border-bordeaux resize-y leading-relaxed
+               placeholder-ink-muted/40"
         placeholder="Vos annotations libres, citations repérées, premières réactions…">{{ book.user_notes or '' }}</textarea>
       <button type="submit"
               class="text-xs font-medium bg-ink hover:bg-ink-light text-ivory px-4 py-2 rounded-lg">
@@ -89,11 +135,9 @@
 
   <!-- Colonne droite : Fiche IA -->
   <section class="bg-white rounded-xl border border-cream-dark p-6 shadow-sm">
-    <h2 class="font-serif text-lg text-ink font-semibold mb-1">
-      Fiche de lecture
-    </h2>
+    <h2 class="font-serif text-lg text-ink font-semibold mb-1">Fiche de lecture</h2>
     {% if book.has_ai_content %}
-      <p class="text-xs text-sage mb-5">✦ Générée par IA</p>
+      <p class="text-xs text-sage mb-5">✦ Générée par IA — sonar-pro</p>
     {% else %}
       <p class="text-xs text-ink-muted mb-5">Non encore générée</p>
     {% endif %}
@@ -104,7 +148,9 @@
         {% if content %}
         <div class="mb-5">
           <h3 class="text-xs font-semibold uppercase tracking-widest text-ink-muted mb-2">{{ label }}</h3>
-          <div class="text-sm text-ink leading-relaxed whitespace-pre-wrap border-l-2 border-cream-dark pl-3">{{ content }}</div>
+          <div class="text-sm text-ink leading-relaxed whitespace-pre-wrap border-l-2 border-cream-dark pl-3">
+            {{ content }}
+          </div>
         </div>
         {% endif %}
       {% endmacro %}

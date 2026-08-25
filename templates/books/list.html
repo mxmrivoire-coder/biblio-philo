@@ -17,7 +17,7 @@
   </a>
 </div>
 
-{% if books %}
+{% if books is defined %}
 
 <!-- ══ STATS ══════════════════════════════════════════════════════════ -->
 {% set nb_total   = books|length %}
@@ -25,7 +25,7 @@
 {% set nb_termine = books|selectattr('status','eq','terminé')|list|length %}
 {% set nb_ai      = books|selectattr('has_ai_content')|list|length %}
 
-<div class="grid grid-cols-4 gap-px bg-cream-dark rounded-xl overflow-hidden border border-cream-dark mb-7">
+<div class="grid grid-cols-4 gap-px bg-cream-dark rounded-xl overflow-hidden border border-cream-dark mb-6">
   {% for label, value, accent in [
     ('Livres',    nb_total,   false),
     ('En cours',  nb_encours, false),
@@ -39,42 +39,70 @@
   {% endfor %}
 </div>
 
-<!-- ══ RECHERCHE + FILTRES ══════════════════════════════════════════ -->
-<div class="flex flex-col sm:flex-row gap-2.5 mb-6">
+<!-- ══ RECHERCHE + FILTRES + TRI (soumis en GET) ═══════════════════ -->
+<form method="get" action="/books" class="flex flex-col sm:flex-row gap-2.5 mb-6" id="filter-form">
+
+  <!-- Recherche texte -->
   <div class="relative flex-1">
     <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted/35 w-3.5 h-3.5"
          fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
             d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
     </svg>
-    <input type="text" id="search-input"
-           placeholder="Rechercher un titre, un auteur…"
+    <input type="text" name="q" value="{{ q }}"
+           placeholder="Titre, auteur, éditeur, tag…"
            class="w-full border border-cream-dark bg-white rounded-lg pl-9 pr-4 py-2.5 text-sm text-ink placeholder-ink-muted/35
                   focus:outline-none focus:ring-1 focus:ring-bordeaux/40 focus:border-bordeaux/60">
   </div>
-  <select id="filter-type"
+
+  <!-- Filtre type -->
+  <select name="type" onchange="this.form.submit()"
           class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted
                  focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-44">
     <option value="">Tous les types</option>
-    <option value="roman">Roman</option>
-    <option value="essai_philo">Essai philo</option>
-    <option value="essai_politique">Essai politique</option>
-    <option value="socio">Sociologie</option>
+    {% for value, label in book_types %}
+    <option value="{{ value }}" {{ 'selected' if filter_type == value }}>{{ label }}</option>
+    {% endfor %}
   </select>
-  <select id="filter-status"
+
+  <!-- Filtre statut -->
+  <select name="status" onchange="this.form.submit()"
           class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted
                  focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-36">
     <option value="">Tous les statuts</option>
-    <option value="en_cours">En cours</option>
-    <option value="terminé">Terminés</option>
+    {% for value, label in book_statuses %}
+    <option value="{{ value }}" {{ 'selected' if filter_status == value }}>{{ label }}</option>
+    {% endfor %}
   </select>
-</div>
 
-<!-- ══ LISTE ══════════════════════════════════════════════════════════
-     Chaque ligne a deux rendus :
-       • Mobile (< md) : flex simple — titre/auteur/statut | chevron
-       • Desktop (≥ md) : grille 5 colonnes
-═════════════════════════════════════════════════════════════════════ -->
+  <!-- Tri -->
+  <select name="sort" onchange="this.form.submit()"
+          class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted
+                 focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-44">
+    {% for value, label in sort_options %}
+    <option value="{{ value }}" {{ 'selected' if sort == value }}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <!-- Bouton chercher (mobile) -->
+  <button type="submit"
+          class="sm:hidden bg-bordeaux text-ivory text-sm font-medium px-4 py-2.5 rounded-lg">
+    Chercher
+  </button>
+
+  <!-- Lien reset si filtres actifs -->
+  {% if q or filter_type or filter_status or sort != 'created_at_desc' %}
+  <a href="/books"
+     class="hidden sm:flex items-center text-xs text-ink-muted hover:text-bordeaux self-center ml-1 whitespace-nowrap">
+    ✕ Réinitialiser
+  </a>
+  {% endif %}
+
+</form>
+
+{% if books %}
+
+<!-- ══ LISTE ══════════════════════════════════════════════════════════ -->
 <div class="rounded-xl overflow-hidden border border-cream-dark bg-white"
      style="box-shadow:0 1px 4px rgba(44,36,22,.06);">
 
@@ -88,21 +116,14 @@
     <span></span>
   </div>
 
-  <!-- Lignes -->
   <div id="books-tbody">
     {% for book in books %}
     <div class="book-row hover:bg-ivory transition-colors duration-100 cursor-pointer
                 {{ 'border-b border-cream-dark/40' if not loop.last }}"
-         data-title="{{ book.title|lower }}"
-         data-author="{{ book.author|lower }}"
-         data-type="{{ book.type }}"
-         data-status="{{ book.status }}"
          onclick="window.location='/books/{{ book.id }}'">
 
-      <!-- ════ VUE MOBILE (< md) ════════════════════════════════════ -->
+      <!-- VUE MOBILE (< md) -->
       <div class="flex items-center justify-between px-4 py-4 md:hidden">
-
-        <!-- Gauche : titre + auteur + badge statut -->
         <div class="flex flex-col min-w-0 flex-1 pr-3">
           <a href="/books/{{ book.id }}"
              onclick="event.stopPropagation()"
@@ -111,8 +132,13 @@
             {{ book.title }}
           </a>
           <span style="font-size:12px;color:#9a856b;font-style:italic;margin-top:3px;">
-            {{ book.author }}
+            {{ book.author }}{% if book.year %}, {{ book.year }}{% endif %}
           </span>
+          {% if book.rating %}
+          <span style="font-size:11px;color:#c8a45a;margin-top:2px;letter-spacing:1px;">
+            {{ book.rating_stars }}
+          </span>
+          {% endif %}
           <div style="margin-top:7px;">
             {% if book.status == 'terminé' %}
             <span style="font-size:10px;font-weight:500;color:#2e5228;
@@ -125,19 +151,16 @@
             {% endif %}
           </div>
         </div>
-
-        <!-- Droite : chevron -->
         <a href="/books/{{ book.id }}" onclick="event.stopPropagation()"
            style="color:#c8b89a;flex-shrink:0;display:flex;align-items:center;padding:4px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round">
+               stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 18l6-6-6-6"/>
           </svg>
         </a>
       </div>
 
-      <!-- ════ VUE DESKTOP (≥ md) : grille 5 colonnes ══════════════ -->
+      <!-- VUE DESKTOP (≥ md) -->
       <div class="hidden md:grid items-center px-6"
            style="grid-template-columns:1fr 108px 102px 80px 28px;min-height:64px;">
 
@@ -154,8 +177,27 @@
           </a>
           <span style="font-size:12px;color:#9a856b;font-style:italic;margin-top:3px;
                        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            {{ book.author }}
+            {{ book.author }}{% if book.year %} · {{ book.year }}{% endif %}
+            {% if book.publisher %} · {{ book.publisher }}{% endif %}
           </span>
+          {% if book.tags_list %}
+          <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px;">
+            {% for tag in book.tags_list[:4] %}
+            <span style="font-size:9.5px;color:#7a6a55;background:#f5f0e8;
+                         border:1px solid #e4d9c4;padding:1px 6px;border-radius:3px;">
+              {{ tag }}
+            </span>
+            {% endfor %}
+            {% if book.tags_list|length > 4 %}
+            <span style="font-size:9.5px;color:#a8967e;">+{{ book.tags_list|length - 4 }}</span>
+            {% endif %}
+          </div>
+          {% endif %}
+          {% if book.rating %}
+          <span style="font-size:11px;color:#c8a45a;margin-top:3px;letter-spacing:1px;">
+            {{ book.rating_stars }}
+          </span>
+          {% endif %}
         </div>
 
         <!-- ② Type -->
@@ -191,7 +233,7 @@
           <span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;
                        font-weight:500;color:#3d5e36;background:#eaf3e8;
                        border:1px solid #bdd9b8;padding:2px 7px;border-radius:4px;"
-                title="Fiche de lecture disponible">
+                title="Fiche disponible">
             <svg width="9" height="9" viewBox="0 0 10 10" fill="#3d5e36" style="flex-shrink:0;">
               <path d="M5 1l1.2 2.4L9 3.8 6.9 5.8l.5 2.8L5 7.3 2.6 8.6l.5-2.8L1 3.8l2.8-.4z"/>
             </svg>
@@ -199,8 +241,7 @@
           </span>
           {% else %}
           <span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;
-                       color:#b8a48e;padding:2px 7px;"
-                title="Pas encore de fiche">
+                       color:#b8a48e;padding:2px 7px;" title="Pas encore de fiche">
             <span style="width:5px;height:5px;border-radius:50%;border:1px solid #c8b89a;
                          display:inline-block;flex-shrink:0;"></span>
             Aucune
@@ -222,50 +263,34 @@
           </a>
         </div>
 
-      </div><!-- fin grille desktop -->
+      </div>
     </div>
     {% endfor %}
   </div>
 
-  <!-- Pied : compteur -->
   <div class="px-5 py-3 border-t border-cream-dark/40 bg-parchment">
-    <p style="font-size:11px;color:#b8a48e;font-style:italic;" id="results-count">
+    <p style="font-size:11px;color:#b8a48e;font-style:italic;">
       {{ books|length }} titre{% if books|length > 1 %}s{% endif %}
+      {% if q or filter_type or filter_status %}
+        <a href="/books" style="color:#9b4e3b;margin-left:8px;text-decoration:underline;font-style:normal;">
+          Tout afficher
+        </a>
+      {% endif %}
     </p>
   </div>
-
 </div>
 
-<!-- ══ JS : recherche + filtres ═════════════════════════════════════ -->
-<script>
-  const searchInput  = document.getElementById('search-input');
-  const filterType   = document.getElementById('filter-type');
-  const filterStatus = document.getElementById('filter-status');
-  const rows         = document.querySelectorAll('.book-row');
-  const counter      = document.getElementById('results-count');
-
-  function applyFilters() {
-    const q      = searchInput.value.toLowerCase().trim();
-    const type   = filterType.value;
-    const status = filterStatus.value;
-    let visible  = 0;
-    rows.forEach(row => {
-      const matchText   = !q      || row.dataset.title.includes(q) || row.dataset.author.includes(q);
-      const matchType   = !type   || row.dataset.type   === type;
-      const matchStatus = !status || row.dataset.status === status;
-      const show = matchText && matchType && matchStatus;
-      row.style.display = show ? '' : 'none';
-      if (show) visible++;
-    });
-    counter.textContent = visible + ' titre' + (visible > 1 ? 's' : '');
-  }
-
-  searchInput.addEventListener('input',   applyFilters);
-  filterType.addEventListener('change',   applyFilters);
-  filterStatus.addEventListener('change', applyFilters);
-</script>
+{% else %}
+<!-- Aucun résultat pour les filtres actifs -->
+<div class="text-center py-16 text-ink-muted bg-white rounded-xl border border-cream-dark">
+  <p class="font-serif text-lg text-ink mb-2">Aucun livre trouvé</p>
+  <p class="text-sm font-light mb-5">Aucun résultat pour ces critères de recherche.</p>
+  <a href="/books" class="text-bordeaux text-sm hover:underline">Effacer les filtres</a>
+</div>
+{% endif %}
 
 {% else %}
+<!-- Bibliothèque vide -->
 <div class="text-center py-28 text-ink-muted">
   <p class="font-serif text-4xl mb-5 select-none" style="color:#d5c9b4;">§</p>
   <p class="font-serif text-xl text-ink mb-2">Bibliothèque vide</p>
