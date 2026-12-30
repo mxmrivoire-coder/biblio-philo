@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Statistiques — Bibliothécaire philo{% endblock %}
+
+{% block content %}
+<a href="/books" class="text-xs text-ink-muted hover:text-bordeaux inline-flex items-center gap-1 mb-3">← Bibliothèque</a>
+<h1 class="font-serif text-3xl text-ink font-semibold leading-tight tracking-tight">Statistiques de lecture</h1>
+<p class="text-ink-muted text-sm mt-1.5 font-light mb-6">
+  L'année de lecture est celle de la « fin de lecture » (livres au statut Terminé).
+</p>
+
+<!-- Sélecteur d'année -->
+<div class="flex flex-wrap gap-2 mb-6">
+  <a href="/books/stats"
+     class="text-xs px-3 py-1.5 rounded-lg border {{ 'bg-bordeaux text-ivory border-bordeaux' if not selected else 'border-cream-dark text-ink-muted hover:text-bordeaux bg-white' }}">Toutes années</a>
+  {% for r in years_rows %}
+  <a href="/books/stats?year={{ r.year }}"
+     class="text-xs px-3 py-1.5 rounded-lg border {{ 'bg-bordeaux text-ivory border-bordeaux' if selected == r.year else 'border-cream-dark text-ink-muted hover:text-bordeaux bg-white' }}">{{ r.year }}</a>
+  {% endfor %}
+</div>
+
+<!-- Chiffres clés -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-px bg-cream-dark rounded-xl overflow-hidden border border-cream-dark mb-8">
+  {% for label, value in [
+    ('Livres lus' ~ (' en ' ~ selected if selected else ''), pool_count),
+    ('Livres notés', rated_count),
+    ('Note moyenne', (avg_rating ~ ' / 5') if avg_rating else '—'),
+    ('Terminés sans date', undated_count)
+  ] %}
+  <div class="bg-parchment px-4 py-4 text-center">
+    <p class="font-serif text-2xl font-semibold text-ink leading-none">{{ value }}</p>
+    <p class="text-ink-muted/60 text-xs mt-2 tracking-wide">{{ label }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+  <!-- Livres lus par année -->
+  <section class="bg-white rounded-xl border border-cream-dark p-6 shadow-sm">
+    <h2 class="font-serif text-lg text-ink font-semibold mb-4">Livres lus par année</h2>
+    {% if years_rows %}
+    <div class="space-y-3">
+      {% for r in years_rows %}
+      <a href="/books/stats?year={{ r.year }}" class="block group">
+        <div class="flex justify-between text-sm mb-1">
+          <span class="font-medium text-ink group-hover:text-bordeaux">{{ r.year }}</span>
+          <span class="text-ink-muted text-xs">
+            {{ r.count }} livre{{ 's' if r.count > 1 }}
+            {% if r.avg %} · moyenne {{ r.avg }} ★ ({{ r.rated }} noté{{ 's' if r.rated > 1 }}){% endif %}
+          </span>
+        </div>
+        <div class="h-2.5 bg-cream rounded-full overflow-hidden">
+          <div class="h-full bg-bordeaux rounded-full" style="width: {{ (r.count / max_count * 100)|round|int }}%;"></div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-sm text-ink-muted">Aucun livre terminé avec une date de fin de lecture. Renseignez la « Fin de lecture » dans la fiche d'un livre.</p>
+    {% endif %}
+    {% if undated_count %}
+    <p class="text-xs text-ink-muted/70 italic mt-5">
+      {{ undated_count }} livre{{ 's' if undated_count > 1 }} terminé{{ 's' if undated_count > 1 }} sans date de fin :
+      <a href="/books?year_read=none" class="text-bordeaux underline">les afficher pour les dater</a>.
+    </p>
+    {% endif %}
+  </section>
+
+  <!-- Répartition -->
+  <section class="bg-white rounded-xl border border-cream-dark p-6 shadow-sm">
+    <h2 class="font-serif text-lg text-ink font-semibold mb-4">Répartition{{ ' — ' ~ selected if selected }}</h2>
+
+    <h3 class="text-xs font-semibold uppercase tracking-widest text-ink-muted mb-2">Par type</h3>
+    <ul class="text-sm text-ink mb-5 space-y-1">
+      {% for label, n in type_counts %}
+      <li class="flex justify-between"><span>{{ label }}</span><span class="text-ink-muted">{{ n }}</span></li>
+      {% else %}
+      <li class="text-ink-muted">—</li>
+      {% endfor %}
+    </ul>
+
+    <h3 class="text-xs font-semibold uppercase tracking-widest text-ink-muted mb-2">Par note</h3>
+    <ul class="text-sm space-y-1">
+      {% for stars, n in dist %}
+      <li class="flex justify-between"><span style="color:#c8a45a;letter-spacing:1px;">{{ '★' * stars }}{{ '☆' * (5 - stars) }}</span><span class="text-ink-muted">{{ n }}</span></li>
+      {% endfor %}
+    </ul>
+
+    <h3 class="text-xs font-semibold uppercase tracking-widest text-ink-muted mt-5 mb-2">Toute la bibliothèque ({{ nb_total }})</h3>
+    <ul class="text-sm text-ink space-y-1">
+      <li class="flex justify-between"><span>Pas ouvert</span><span class="text-ink-muted">{{ status_counts.get('pas_ouvert', 0) }}</span></li>
+      <li class="flex justify-between"><span>En cours</span><span class="text-ink-muted">{{ status_counts.get('en_cours', 0) }}</span></li>
+      <li class="flex justify-between"><span>Terminé</span><span class="text-ink-muted">{{ status_counts.get('terminé', 0) }}</span></li>
+    </ul>
+  </section>
+</div>
+
+<!-- Classement -->
+<section class="bg-white rounded-xl border border-cream-dark p-6 shadow-sm mt-6">
+  <h2 class="font-serif text-lg text-ink font-semibold mb-1">Meilleurs livres{{ ' de ' ~ selected if selected else ' (toutes années)' }}</h2>
+  <p class="text-xs text-ink-muted mb-4">Classés par étoiles ; à égalité, même rang. {{ ranking_total }} livre{{ 's' if ranking_total > 1 }} noté{{ 's' if ranking_total > 1 }}{% if ranking_total > 20 %} (20 premiers affichés){% endif %}.</p>
+
+  {% if ranking %}
+  <ol class="divide-y divide-cream-dark/60">
+    {% for rank, b in ranking %}
+    <li class="flex items-center gap-4 py-2.5">
+      <span class="w-8 text-right font-serif text-ink-muted">{{ rank }}</span>
+      <div class="flex-1 min-w-0">
+        <a href="/books/{{ b.id }}" class="book-title block truncate">{{ b.title }}</a>
+        <span class="book-author">{{ b.author }}{% if b.date_finished %} · lu le {{ b.date_finished }}{% endif %}</span>
+      </div>
+      <span style="color:#c8a45a;letter-spacing:1px;font-size:13px;">{{ b.rating_stars }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="text-sm text-ink-muted">Aucun livre noté pour cette sélection.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -2,6 +2,7 @@
 {% block title %}Livres — Bibliothécaire philo{% endblock %}
 
 {% block content %}
+{% from "books/_macros.html" import status_badge %}
 
 <!-- ══ EN-TÊTE ══════════════════════════════════════════════════════ -->
 <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-7">
@@ -11,26 +12,34 @@
       Philosophie &ensp;·&ensp; Politique &ensp;·&ensp; Littérature &ensp;·&ensp; Sciences humaines
     </p>
   </div>
-  <a href="/books/new"
-     class="inline-flex items-center gap-1.5 bg-bordeaux hover:bg-bordeaux-dark text-ivory text-xs font-medium px-4 py-2.5 rounded-lg shadow-sm self-start tracking-wide shrink-0 mt-0.5">
-    <span class="opacity-60">+</span>&ensp;Ajouter un livre
-  </a>
+  <div class="flex gap-2 self-start shrink-0 mt-0.5">
+    <a href="/books/stats"
+       class="inline-flex items-center border border-cream-dark bg-white text-ink-muted hover:text-bordeaux text-xs font-medium px-4 py-2.5 rounded-lg tracking-wide">
+      Statistiques
+    </a>
+    <a href="/books/new"
+       class="inline-flex items-center gap-1.5 bg-bordeaux hover:bg-bordeaux-dark text-ivory text-xs font-medium px-4 py-2.5 rounded-lg shadow-sm tracking-wide">
+      <span class="opacity-60">+</span>&ensp;Ajouter un livre
+    </a>
+  </div>
 </div>
 
 {% if books is defined %}
 
 <!-- ══ STATS ══════════════════════════════════════════════════════════ -->
 {% set nb_total   = books|length %}
+{% set nb_pas     = books|selectattr('status','eq','pas_ouvert')|list|length %}
 {% set nb_encours = books|selectattr('status','eq','en_cours')|list|length %}
 {% set nb_termine = books|selectattr('status','eq','terminé')|list|length %}
 {% set nb_ai      = books|selectattr('has_ai_content')|list|length %}
 
-<div class="grid grid-cols-4 gap-px bg-cream-dark rounded-xl overflow-hidden border border-cream-dark mb-6">
+<div class="grid grid-cols-5 gap-px bg-cream-dark rounded-xl overflow-hidden border border-cream-dark mb-6">
   {% for label, value, accent in [
-    ('Livres',    nb_total,   false),
-    ('En cours',  nb_encours, false),
-    ('Terminés',  nb_termine, false),
-    ('Fiches IA', nb_ai,      true)
+    ('Livres',      nb_total,   false),
+    ('Pas ouverts', nb_pas,     false),
+    ('En cours',    nb_encours, false),
+    ('Terminés',    nb_termine, false),
+    ('Fiches IA',   nb_ai,      true)
   ] %}
   <div class="bg-parchment px-4 py-3.5 text-center">
     <p class="font-serif text-xl font-semibold {{ 'text-bordeaux' if accent else 'text-ink' }} leading-none">{{ value }}</p>
@@ -39,10 +48,9 @@
   {% endfor %}
 </div>
 
-<!-- ══ RECHERCHE + FILTRES + TRI (soumis en GET) ═══════════════════ -->
+<!-- ══ RECHERCHE + FILTRES + TRI ════════════════════════════════════ -->
 <form method="get" action="/books" class="flex flex-col sm:flex-row gap-2.5 mb-6" id="filter-form">
 
-  <!-- Recherche texte -->
   <div class="relative flex-1">
     <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted/35 w-3.5 h-3.5"
          fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -55,138 +63,89 @@
                   focus:outline-none focus:ring-1 focus:ring-bordeaux/40 focus:border-bordeaux/60">
   </div>
 
-  <!-- Filtre type -->
   <select name="type" onchange="this.form.submit()"
-          class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted
-                 focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-44">
+          class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-44">
     <option value="">Tous les types</option>
     {% for value, label in book_types %}
     <option value="{{ value }}" {{ 'selected' if filter_type == value }}>{{ label }}</option>
     {% endfor %}
   </select>
 
-  <!-- Filtre statut -->
   <select name="status" onchange="this.form.submit()"
-          class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted
-                 focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-36">
+          class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-36">
     <option value="">Tous les statuts</option>
     {% for value, label in book_statuses %}
     <option value="{{ value }}" {{ 'selected' if filter_status == value }}>{{ label }}</option>
     {% endfor %}
   </select>
 
-  <!-- Tri -->
+  <select name="year_read" onchange="this.form.submit()"
+          class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-40">
+    <option value="">Toute année de lecture</option>
+    {% for y in year_options %}
+    <option value="{{ y }}" {{ 'selected' if filter_year == y }}>Lus en {{ y }}</option>
+    {% endfor %}
+    <option value="none" {{ 'selected' if filter_year == 'none' }}>Terminés sans date</option>
+  </select>
+
   <select name="sort" onchange="this.form.submit()"
-          class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted
-                 focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-44">
+          class="border border-cream-dark bg-white rounded-lg px-3 py-2.5 text-sm text-ink-muted focus:outline-none focus:ring-1 focus:ring-bordeaux/40 sm:w-44">
     {% for value, label in sort_options %}
     <option value="{{ value }}" {{ 'selected' if sort == value }}>{{ label }}</option>
     {% endfor %}
   </select>
 
-  <!-- Bouton chercher (mobile) -->
-  <button type="submit"
-          class="sm:hidden bg-bordeaux text-ivory text-sm font-medium px-4 py-2.5 rounded-lg">
-    Chercher
-  </button>
+  <button type="submit" class="sm:hidden bg-bordeaux text-ivory text-sm font-medium px-4 py-2.5 rounded-lg">Chercher</button>
 
-  <!-- Lien reset si filtres actifs -->
-  {% if q or filter_type or filter_status or sort != 'created_at_desc' %}
-  <a href="/books"
-     class="hidden sm:flex items-center text-xs text-ink-muted hover:text-bordeaux self-center ml-1 whitespace-nowrap">
-    ✕ Réinitialiser
-  </a>
+  {% if q or filter_type or filter_status or filter_year or sort != 'created_at_desc' %}
+  <a href="/books" class="hidden sm:flex items-center text-xs text-ink-muted hover:text-bordeaux self-center ml-1 whitespace-nowrap">✕ Réinitialiser</a>
   {% endif %}
-
 </form>
 
 {% if books %}
 
 <!-- ══ LISTE ══════════════════════════════════════════════════════════ -->
-<div class="rounded-xl overflow-hidden border border-cream-dark bg-white"
-     style="box-shadow:0 1px 4px rgba(44,36,22,.06);">
+<div class="rounded-xl overflow-hidden border border-cream-dark bg-white" style="box-shadow:0 1px 4px rgba(44,36,22,.06);">
 
-  <!-- En-tête colonnes — desktop uniquement -->
   <div class="hidden md:grid items-center border-b border-cream-dark bg-parchment px-6 py-2"
-       style="grid-template-columns: 1fr 108px 102px 80px 28px;">
-    <span style="font-size:10.5px;font-weight:500;color:#a8967e;letter-spacing:.06em;">Œuvre</span>
-    <span style="font-size:10.5px;font-weight:500;color:#a8967e;letter-spacing:.06em;">Type</span>
-    <span style="font-size:10.5px;font-weight:500;color:#a8967e;letter-spacing:.06em;">Statut</span>
-    <span style="font-size:10.5px;font-weight:500;color:#a8967e;letter-spacing:.06em;text-align:center;">Fiche</span>
+       style="grid-template-columns: 1fr 108px 112px 80px 28px;">
+    <span class="col-header">Œuvre</span>
+    <span class="col-header">Type</span>
+    <span class="col-header">Statut</span>
+    <span class="col-header text-center">Fiche</span>
     <span></span>
   </div>
 
   <div id="books-tbody">
     {% for book in books %}
-    <div class="book-row hover:bg-ivory transition-colors duration-100 cursor-pointer
-                {{ 'border-b border-cream-dark/40' if not loop.last }}"
+    <div class="book-row hover:bg-ivory transition-colors duration-100 cursor-pointer {{ 'border-b border-cream-dark/40' if not loop.last }}"
          onclick="window.location='/books/{{ book.id }}'">
 
-      <!-- VUE MOBILE (< md) -->
+      <!-- VUE MOBILE -->
       <div class="flex items-center justify-between px-4 py-4 md:hidden">
         <div class="flex flex-col min-w-0 flex-1 pr-3">
-          <a href="/books/{{ book.id }}"
-             onclick="event.stopPropagation()"
-             style="font-family:'Playfair Display',Georgia,serif;
-                    font-size:15px;font-weight:400;line-height:1.3;color:#2c2416;">
-            {{ book.title }}
-          </a>
-          <span style="font-size:12px;color:#9a856b;font-style:italic;margin-top:3px;">
-            {{ book.author }}{% if book.year %}, {{ book.year }}{% endif %}
-          </span>
+          <a href="/books/{{ book.id }}" onclick="event.stopPropagation()" class="book-title">{{ book.title }}</a>
+          <span class="book-author">{{ book.author }}{% if book.year %}, {{ book.year }}{% endif %}</span>
           {% if book.rating %}
-          <span style="font-size:11px;color:#c8a45a;margin-top:2px;letter-spacing:1px;">
-            {{ book.rating_stars }}
-          </span>
+          <span style="font-size:11px;color:#c8a45a;margin-top:2px;letter-spacing:1px;">{{ book.rating_stars }}</span>
           {% endif %}
-          <div style="margin-top:7px;">
-            {% if book.status == 'terminé' %}
-            <span style="font-size:10px;font-weight:500;color:#2e5228;
-                         background:#eaf3e8;border:1px solid #bdd9b8;
-                         padding:2px 8px;border-radius:4px;display:inline-block;">Terminé</span>
-            {% else %}
-            <span style="font-size:10px;font-weight:500;color:#7a5200;
-                         background:#fdf5e4;border:1px solid #e8d59a;
-                         padding:2px 8px;border-radius:4px;display:inline-block;">En cours</span>
-            {% endif %}
-          </div>
+          <div style="margin-top:7px;">{{ status_badge(book.status, 'mobile') }}</div>
         </div>
-        <a href="/books/{{ book.id }}" onclick="event.stopPropagation()"
-           style="color:#c8b89a;flex-shrink:0;display:flex;align-items:center;padding:4px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18l6-6-6-6"/>
-          </svg>
-        </a>
+        <a href="/books/{{ book.id }}" onclick="event.stopPropagation()" style="color:#c8b89a;flex-shrink:0;padding:4px;">›</a>
       </div>
 
-      <!-- VUE DESKTOP (≥ md) -->
-      <div class="hidden md:grid items-center px-6"
-           style="grid-template-columns:1fr 108px 102px 80px 28px;min-height:64px;">
+      <!-- VUE DESKTOP -->
+      <div class="hidden md:grid items-center px-6" style="grid-template-columns:1fr 108px 112px 80px 28px;min-height:64px;">
 
-        <!-- ① Œuvre -->
         <div class="flex flex-col justify-center py-4 min-w-0 pr-4">
-          <a href="/books/{{ book.id }}"
-             onclick="event.stopPropagation()"
-             style="font-family:'Playfair Display',Georgia,serif;
-                    font-size:15.5px;font-weight:400;line-height:1.3;color:#2c2416;
-                    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;"
-             onmouseover="this.style.color='#7c3d2e'"
-             onmouseout="this.style.color='#2c2416'">
-            {{ book.title }}
-          </a>
-          <span style="font-size:12px;color:#9a856b;font-style:italic;margin-top:3px;
-                       white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            {{ book.author }}{% if book.year %} · {{ book.year }}{% endif %}
-            {% if book.publisher %} · {{ book.publisher }}{% endif %}
+          <a href="/books/{{ book.id }}" onclick="event.stopPropagation()" class="book-title truncate block">{{ book.title }}</a>
+          <span class="book-author truncate">
+            {{ book.author }}{% if book.year %} · {{ book.year }}{% endif %}{% if book.publisher %} · {{ book.publisher }}{% endif %}{% if book.status == 'terminé' and book.date_finished %} · lu le {{ book.date_finished }}{% endif %}
           </span>
           {% if book.tags_list %}
           <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px;">
             {% for tag in book.tags_list[:4] %}
-            <span style="font-size:9.5px;color:#7a6a55;background:#f5f0e8;
-                         border:1px solid #e4d9c4;padding:1px 6px;border-radius:3px;">
-              {{ tag }}
-            </span>
+            <span style="font-size:9.5px;color:#7a6a55;background:#f5f0e8;border:1px solid #e4d9c4;padding:1px 6px;border-radius:3px;">{{ tag }}</span>
             {% endfor %}
             {% if book.tags_list|length > 4 %}
             <span style="font-size:9.5px;color:#a8967e;">+{{ book.tags_list|length - 4 }}</span>
@@ -194,75 +153,27 @@
           </div>
           {% endif %}
           {% if book.rating %}
-          <span style="font-size:11px;color:#c8a45a;margin-top:3px;letter-spacing:1px;">
-            {{ book.rating_stars }}
-          </span>
+          <span style="font-size:11px;color:#c8a45a;margin-top:3px;letter-spacing:1px;">{{ book.rating_stars }}</span>
           {% endif %}
         </div>
 
-        <!-- ② Type -->
         <div class="flex items-center">
-          <span class="inline-block px-2 py-0.5 rounded text-xs
-            badge-{{ book.type.replace('essai_','') if 'essai_' in book.type else book.type }}">
-            {{ book.type_label }}
-          </span>
+          <span class="inline-block px-2 py-0.5 rounded text-xs badge-{{ book.type.replace('essai_','') if 'essai_' in book.type else book.type }}">{{ book.type_label }}</span>
         </div>
 
-        <!-- ③ Statut -->
-        <div class="flex items-center">
-          {% if book.status == 'terminé' %}
-          <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;
-                       font-weight:500;color:#2e5228;background:#eaf3e8;
-                       border:1px solid #bdd9b8;padding:3px 9px;border-radius:5px;">
-            <span style="width:5px;height:5px;border-radius:50%;background:#3d5e36;flex-shrink:0;"></span>
-            Terminé
-          </span>
-          {% else %}
-          <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;
-                       font-weight:500;color:#7a5200;background:#fdf5e4;
-                       border:1px solid #e8d59a;padding:3px 9px;border-radius:5px;">
-            <span style="width:5px;height:5px;border-radius:50%;background:#d97706;flex-shrink:0;"></span>
-            En cours
-          </span>
-          {% endif %}
-        </div>
+        <div class="flex items-center">{{ status_badge(book.status, 'row') }}</div>
 
-        <!-- ④ Fiche IA -->
         <div class="flex items-center justify-center">
           {% if book.has_ai_content %}
-          <span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;
-                       font-weight:500;color:#3d5e36;background:#eaf3e8;
-                       border:1px solid #bdd9b8;padding:2px 7px;border-radius:4px;"
-                title="Fiche disponible">
-            <svg width="9" height="9" viewBox="0 0 10 10" fill="#3d5e36" style="flex-shrink:0;">
-              <path d="M5 1l1.2 2.4L9 3.8 6.9 5.8l.5 2.8L5 7.3 2.6 8.6l.5-2.8L1 3.8l2.8-.4z"/>
-            </svg>
-            Disponible
-          </span>
+          <span class="fiche-present" title="Fiche disponible">✦ Dispo</span>
           {% else %}
-          <span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;
-                       color:#b8a48e;padding:2px 7px;" title="Pas encore de fiche">
-            <span style="width:5px;height:5px;border-radius:50%;border:1px solid #c8b89a;
-                         display:inline-block;flex-shrink:0;"></span>
-            Aucune
-          </span>
+          <span class="fiche-absent" title="Pas encore de fiche">Aucune</span>
           {% endif %}
         </div>
 
-        <!-- ⑤ Chevron -->
         <div class="flex items-center justify-center">
-          <a href="/books/{{ book.id }}" onclick="event.stopPropagation()"
-             style="color:#c8b89a;display:flex;align-items:center;"
-             onmouseover="this.style.color='#7c3d2e'"
-             onmouseout="this.style.color='#c8b89a'">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 18l6-6-6-6"/>
-            </svg>
-          </a>
+          <a href="/books/{{ book.id }}" onclick="event.stopPropagation()" class="action-link">›</a>
         </div>
-
       </div>
     </div>
     {% endfor %}
@@ -271,17 +182,14 @@
   <div class="px-5 py-3 border-t border-cream-dark/40 bg-parchment">
     <p style="font-size:11px;color:#b8a48e;font-style:italic;">
       {{ books|length }} titre{% if books|length > 1 %}s{% endif %}
-      {% if q or filter_type or filter_status %}
-        <a href="/books" style="color:#9b4e3b;margin-left:8px;text-decoration:underline;font-style:normal;">
-          Tout afficher
-        </a>
+      {% if q or filter_type or filter_status or filter_year %}
+        <a href="/books" style="color:#9b4e3b;margin-left:8px;text-decoration:underline;font-style:normal;">Tout afficher</a>
       {% endif %}
     </p>
   </div>
 </div>
 
 {% else %}
-<!-- Aucun résultat pour les filtres actifs -->
 <div class="text-center py-16 text-ink-muted bg-white rounded-xl border border-cream-dark">
   <p class="font-serif text-lg text-ink mb-2">Aucun livre trouvé</p>
   <p class="text-sm font-light mb-5">Aucun résultat pour ces critères de recherche.</p>
@@ -290,15 +198,11 @@
 {% endif %}
 
 {% else %}
-<!-- Bibliothèque vide -->
 <div class="text-center py-28 text-ink-muted">
   <p class="font-serif text-4xl mb-5 select-none" style="color:#d5c9b4;">§</p>
   <p class="font-serif text-xl text-ink mb-2">Bibliothèque vide</p>
   <p class="text-sm font-light mb-8">Commencez par ajouter votre premier livre.</p>
-  <a href="/books/new"
-     class="bg-bordeaux hover:bg-bordeaux-dark text-ivory px-6 py-3 rounded-lg text-sm font-medium tracking-wide">
-    + Ajouter un livre
-  </a>
+  <a href="/books/new" class="bg-bordeaux hover:bg-bordeaux-dark text-ivory px-6 py-3 rounded-lg text-sm font-medium tracking-wide">+ Ajouter un livre</a>
 </div>
 {% endif %}
 

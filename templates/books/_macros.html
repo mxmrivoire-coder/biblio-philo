@@ -1,0 +1,13 @@
+{% macro status_badge(status, mode='row') -%}
+{%- set styles = {
+  'terminé':    ['Terminé',    '#2e5228', '#eaf3e8', '#bdd9b8', '#3d5e36'],
+  'en_cours':   ['En cours',   '#7a5200', '#fdf5e4', '#e8d59a', '#d97706'],
+  'pas_ouvert': ['Pas ouvert', '#5c5648', '#f1eee8', '#d9d2c3', '#a8a090']
+} -%}
+{%- set c = styles[status] if status in styles else styles['en_cours'] -%}
+{%- if mode == 'mobile' -%}
+<span style="font-size:10px;font-weight:500;color:{{ c[1] }};background:{{ c[2] }};border:1px solid {{ c[3] }};padding:2px 8px;border-radius:4px;display:inline-block;">{{ c[0] }}</span>
+{%- else -%}
+<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:{{ c[1] }};background:{{ c[2] }};border:1px solid {{ c[3] }};padding:{{ '3px 10px' if mode == 'pill' else '3px 9px' }};border-radius:{{ '12px' if mode == 'pill' else '5px' }};"><span style="width:5px;height:5px;border-radius:50%;background:{{ c[4] }};flex-shrink:0;"></span>{{ c[0] }}</span>
+{%- endif -%}
+{%- endmacro %}
