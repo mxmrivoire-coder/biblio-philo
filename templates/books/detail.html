@@ -2,6 +2,7 @@
 {% block title %}{{ book.title }} — Bibliothécaire philo{% endblock %}
 
 {% block content %}
+{% from "books/_macros.html" import status_badge %}
 
 {% if error %}
 <div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 mb-6 text-sm">
@@ -15,7 +16,7 @@
 </div>
 {% endif %}
 
-<!-- ══ EN-TÊTE ══════════════════════════════════════════════════════ -->
+<!-- ══ EN-TÊTE ══ -->
 <div class="flex flex-col sm:flex-row items-start gap-5 mb-7">
 
   {% if book.cover_url %}
@@ -46,19 +47,7 @@
         badge-{{ book.type.replace('essai_','') if 'essai_' in book.type else book.type }}">
         {{ book.type_label }}
       </span>
-      {% if book.status == 'terminé' %}
-      <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;
-                   color:#2e5228;background:#eaf3e8;border:1px solid #bdd9b8;
-                   padding:3px 10px;border-radius:12px;">
-        <span style="width:5px;height:5px;border-radius:50%;background:#3d5e36;"></span> Terminé
-      </span>
-      {% else %}
-      <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;
-                   color:#7a5200;background:#fdf5e4;border:1px solid #e8d59a;
-                   padding:3px 10px;border-radius:12px;">
-        <span style="width:5px;height:5px;border-radius:50%;background:#d97706;"></span> En cours
-      </span>
-      {% endif %}
+      {{ status_badge(book.status, 'pill') }}
     </div>
 
     <!-- Tags -->
@@ -101,7 +90,7 @@
 
 <div class="border-t border-cream-dark mb-7"></div>
 
-<!-- ══ GRILLE PRINCIPALE ════════════════════════════════════════════ -->
+<!-- ══ GRILLE PRINCIPALE ══ -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
   <!-- Colonne gauche : Notes + génération IA -->
